@@ -3,8 +3,11 @@ dist/
 src-tauri/target/
 outputs/
 data/
+ui-design/
 *.log
 开发计划/
 三期实施规划/
-*.md
-
+*界面.md
+*Design.md
+*完善版.md
+*系统.md
