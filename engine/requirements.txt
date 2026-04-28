@@ -1,0 +1,2 @@
+# Phase 1 intentionally keeps the engine dependency-free so the
+# desktop shell can bootstrap without extra Python packages.
