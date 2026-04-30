@@ -10,8 +10,14 @@ import type {
   TemplateRecord
 } from '@/types'
 import {
+  exportTemplatesConfig,
+  exportSettingsBundle,
+  importTemplatesConfig,
+  importSettingsBundle,
   pickOutputDir,
   pickTemplateFiles,
+  reparseTemplates,
+  refreshRuntimeStatus,
   saveAISettings,
   saveBasicSettings,
   saveNotes,
@@ -67,18 +73,24 @@ export const useSettingsStore = defineStore('settings', () => {
 
   const isDark = computed(() => system.value.theme === 'dark')
 
+  function updateRuntimeMessage(nextRuntime: RuntimeStatus | null) {
+    runtime.value = nextRuntime
+    runtimeMessage.value = nextRuntime?.engineEntry === 'browser-mock'
+      ? '当前运行在浏览器调试模式，使用 localStorage 模拟后端'
+      : nextRuntime?.engineReady
+        ? `Python 引擎可用：${nextRuntime.pythonCommand ?? 'auto'}`
+        : nextRuntime?.pythonAvailable
+          ? `Python 已检测到，但缺少依赖：${nextRuntime.missingPythonModules.join('、') || '请检查 requirements'}`
+          : 'Python 引擎不可用，请安装或修复可执行的 Python 3 环境'
+  }
+
   function hydrate(payload: BootstrapPayload) {
     basic.value = payload.basic
     ai.value = payload.ai
     notes.value = payload.notes
     system.value = payload.system
     templates.value = payload.templates
-    runtime.value = payload.runtime
-    runtimeMessage.value = payload.runtime.pythonAvailable
-      ? `Python 引擎可用：${payload.runtime.pythonCommand ?? 'auto'}`
-      : payload.runtime.engineEntry === 'browser-mock'
-        ? '当前运行在浏览器调试模式，使用 localStorage 模拟后端'
-        : 'Python 引擎不可用，当前使用一期内置模拟执行'
+    updateRuntimeMessage(payload.runtime)
   }
 
   async function saveBasic() {
@@ -111,12 +123,48 @@ export const useSettingsStore = defineStore('settings', () => {
     document.documentElement.dataset.theme = system.value.theme
   }
 
+  async function refreshRuntime() {
+    updateRuntimeMessage(await refreshRuntimeStatus())
+  }
+
+  async function exportBundle() {
+    return exportSettingsBundle()
+  }
+
+  async function importBundle() {
+    const payload = await importSettingsBundle()
+    hydrate(payload)
+    document.documentElement.dataset.theme = payload.system.theme
+    return payload
+  }
+
   async function importTemplates() {
     templates.value = await pickTemplateFiles()
   }
 
+  async function exportTemplateConfig() {
+    return exportTemplatesConfig()
+  }
+
+  async function importTemplateConfig() {
+    templates.value = await importTemplatesConfig()
+    return templates.value
+  }
+
+  async function reparseTemplateMeta(templateIds?: string[]) {
+    templates.value = await reparseTemplates(templateIds)
+  }
+
   async function removeTemplate(templateId: string) {
     templates.value = templates.value.filter((item) => item.id !== templateId)
+    templates.value = await saveTemplates(templates.value)
+  }
+
+  /** 更新单个模板的可编辑字段（显示名称、类型、备注） */
+  async function updateTemplate(updated: import('@/types').TemplateRecord) {
+    templates.value = templates.value.map((t) =>
+      t.id === updated.id ? { ...t, ...updated } : t
+    )
     templates.value = await saveTemplates(templates.value)
   }
 
@@ -140,8 +188,15 @@ export const useSettingsStore = defineStore('settings', () => {
     testAI,
     saveNotesValue,
     saveSystem,
+    refreshRuntime,
+    exportBundle,
+    importBundle,
     importTemplates,
+    exportTemplateConfig,
+    importTemplateConfig,
+    reparseTemplateMeta,
     removeTemplate,
+    updateTemplate,
     clearTemplates
   }
 })

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { onBeforeRouteLeave } from 'vue-router'
 
 import { useSettingsStore } from '@/stores/settings'
 
@@ -9,6 +10,35 @@ const settingsStore = useSettingsStore()
 const outputFormRef = ref<FormInstance>()
 const ownerFormRef = ref<FormInstance>()
 const bankFormRef = ref<FormInstance>()
+
+// 是否有未保存的修改
+const isDirty = ref(false)
+
+// 监听 basic 变化，标记为脏状态
+watch(
+  () => settingsStore.basic,
+  () => { isDirty.value = true },
+  { deep: true }
+)
+
+// 路由离开时提醒
+onBeforeRouteLeave(async () => {
+  if (!isDirty.value) return true
+  try {
+    await ElMessageBox.confirm(
+      '当前基本设置有未保存的修改，确定离开吗？',
+      '未保存提醒',
+      {
+        confirmButtonText: '离开（放弃修改）',
+        cancelButtonText: '留下继续编辑',
+        type: 'warning'
+      }
+    )
+    return true
+  } catch {
+    return false // 取消离开
+  }
+})
 
 const rules: FormRules = {
   outputDir: [{ required: true, message: '请选择产出目录', trigger: 'blur' }],
@@ -31,15 +61,30 @@ async function handleSave() {
     bankFormRef.value?.validate().catch(() => false) ?? true
   ])
   if (validations.some((item) => item !== true)) {
+    ElMessage.warning('请检查表单必填项')
     return
   }
-  await settingsStore.saveBasic()
-  ElMessage.success('基本信息已保存')
+  try {
+    await settingsStore.saveBasic()
+    isDirty.value = false // 保存成功，重置脏状态
+    ElMessage.success('基本信息已保存')
+  } catch (e) {
+    ElMessage.error('保存失败，请重试')
+  }
 }
 </script>
 
 <template>
   <div class="panel-grid">
+    <!-- 未保存提示条 -->
+    <el-alert
+      v-if="isDirty"
+      title="当前有未保存的修改，请点击「保存」按钮后再离开。"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+
     <el-card shadow="never">
       <template #header>产出资源目录</template>
       <el-form ref="outputFormRef" :model="settingsStore.basic" :rules="rules" label-width="140px">
@@ -97,7 +142,9 @@ async function handleSave() {
         </el-form-item>
       </el-form>
       <div class="settings-actions">
-        <el-button type="primary" @click="handleSave">保存</el-button>
+        <el-button type="primary" @click="handleSave">
+          {{ isDirty ? '保存（有未保存修改）' : '保存' }}
+        </el-button>
       </div>
     </el-card>
   </div>

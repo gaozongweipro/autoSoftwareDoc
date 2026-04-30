@@ -1,2 +1,8 @@
-# Phase 1 intentionally keeps the engine dependency-free so the
-# desktop shell can bootstrap without extra Python packages.
+# 软著自动生成 Python Engine 依赖
+# 安装命令：pip install -r engine/requirements.txt
+
+# HTTP 客户端（调用 LLM API）
+httpx>=0.27.0
+
+# DOCX 模板填充
+python-docx>=1.1.0

@@ -1,31 +1,33 @@
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import { bootstrapApp } from '@/tauri'
 import { useSettingsStore } from '@/stores/settings'
 import { useTaskStore } from '@/stores/tasks'
+import appIcon from '@/assets/app-icon.png'
 
 const route = useRoute()
+const router = useRouter()
 const settingsStore = useSettingsStore()
 const taskStore = useTaskStore()
 
 const menuItems = [
-  { label: '主控制台', path: '/' },
-  { label: '设置中心', path: '/settings/basic' },
-  { label: '历史记录', path: '/history' }
+  { label: '设置', path: '/settings/basic', icon: 'Setting' },
+  { label: '历史记录', path: '/history', icon: 'Clock' }
 ]
+
+const activeNav = computed(() => {
+  if (route.path.startsWith('/settings')) return '/settings/basic'
+  if (route.path.startsWith('/history')) return '/history'
+  return '/'
+})
 
 async function initialize() {
   const payload = await bootstrapApp()
   settingsStore.hydrate(payload)
   taskStore.hydrate(payload)
   document.documentElement.dataset.theme = payload.system.theme
-}
-
-function toggleTheme() {
-  settingsStore.system.theme = settingsStore.isDark ? 'light' : 'dark'
-  settingsStore.saveSystem()
 }
 
 watch(
@@ -44,31 +46,27 @@ onMounted(() => {
   <div class="app-shell">
     <header class="app-header">
       <div class="brand">
-        <div class="brand-mark">软</div>
+        <div class="brand-mark">
+          <img :src="appIcon" alt="Logo" />
+        </div>
         <div>
           <div class="brand-title">软著自动生成系统</div>
           <div class="brand-subtitle">Tauri + Vue + Python Engine</div>
         </div>
       </div>
-      <div class="header-actions">
-        <el-tag type="info">{{ settingsStore.runtimeMessage }}</el-tag>
-        <el-button @click="toggleTheme">
-          {{ settingsStore.isDark ? '切换亮色' : '切换暗色' }}
+      <nav class="top-nav">
+        <el-button
+          v-for="item in menuItems"
+          :key="item.path"
+          class="top-nav-btn"
+          :class="{ active: activeNav === item.path }"
+          @click="router.push(item.path)"
+        >
+          <el-icon><component :is="item.icon" /></el-icon>
+          {{ item.label }}
         </el-button>
-      </div>
+      </nav>
     </header>
-
-    <aside class="app-sidebar">
-      <router-link
-        v-for="item in menuItems"
-        :key="item.path"
-        :to="item.path"
-        class="nav-item"
-        :class="{ active: route.path.startsWith(item.path) && item.path !== '/' || route.path === item.path }"
-      >
-        {{ item.label }}
-      </router-link>
-    </aside>
 
     <main class="app-main">
       <router-view />

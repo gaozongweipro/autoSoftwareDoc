@@ -1,5 +1,5 @@
 export type SystemType = 'web' | 'mobile' | 'desktop'
-export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed'
+export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'stopped'
 
 export interface BasicSettings {
   outputDir: string
@@ -25,12 +25,75 @@ export interface AISettings {
   connectionMessage: string
 }
 
+export type PlaceholderType = 'text' | 'table' | 'image' | 'list' | 'block'
+export type PlaceholderSourceField = 'functional' | 'arch' | 'page' | 'custom'
+
+export interface PlaceholderDef {
+  raw: string
+  key: string
+  type: PlaceholderType
+  sourceField?: PlaceholderSourceField
+  description?: string
+  required: boolean
+  occurrenceCount: number
+}
+
+export interface TemplateIssue {
+  level: 'error' | 'warning' | 'info'
+  message: string
+  placeholder?: string
+  suggestion?: string
+}
+
+export interface TemplateMeta {
+  fileSizeBytes: number
+  parsedAt: string
+  placeholders: PlaceholderDef[]
+  placeholderCount: number
+  structure?: TemplateStructure
+  validateStatus: 'valid' | 'warning' | 'invalid' | 'unparsed'
+  issues: TemplateIssue[]
+  author?: string
+  docCreatedAt?: string
+}
+
+export type TemplateBlockType = 'title' | 'heading' | 'paragraph' | 'table' | 'image' | 'header' | 'footer'
+export type TemplateBlockSource = 'auto' | 'softwareInfo' | 'functional' | 'arch' | 'page' | 'image' | 'keep' | 'custom'
+
+export interface TemplateBlockRule {
+  source: TemplateBlockSource
+  instruction: string
+  replaceMode: 'replace' | 'append' | 'keepStyle'
+}
+
+export interface TemplateStructureBlock {
+  id: string
+  order: number
+  type: TemplateBlockType
+  level: number
+  title: string
+  sampleText: string
+  rule: TemplateBlockRule
+}
+
+export interface TemplateStructure {
+  schemaVersion: number
+  blockCount: number
+  title: string
+  blocks: TemplateStructureBlock[]
+}
+
 export interface TemplateRecord {
   id: string
   name: string
+  /** 用户自定义显示名称，默认等于 name */
+  displayName: string
   path: string
+  /** 备注信息 */
+  remark: string
   status: 'imported' | 'parsed' | 'failed'
   placeholderCount: number
+  meta?: TemplateMeta
   updatedAt: string
 }
 
@@ -65,11 +128,20 @@ export interface TaskResultStats {
   engineMode: string
 }
 
+export interface TaskArtifact {
+  type: string
+  label: string
+  path: string
+  stage: string
+  isFinal: boolean
+}
+
 export interface TaskResult {
   previewUrl: string | null
   outputDir: string | null
   archivePath: string | null
   stats: TaskResultStats
+  artifacts: TaskArtifact[]
 }
 
 export interface TaskRecord {
@@ -87,6 +159,11 @@ export interface TaskRecord {
 export interface RuntimeStatus {
   pythonAvailable: boolean
   pythonCommand: string | null
+  pythonDependenciesOk: boolean
+  missingPythonModules: string[]
+  installCommand: string | null
+  requirementsPath: string | null
+  engineReady: boolean
   engineEntry: string
   dataDir: string
   dbPath: string

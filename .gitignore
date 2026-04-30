@@ -1,13 +1,10 @@
 node_modules/
 dist/
 src-tauri/target/
+src-tauri/gen/
 outputs/
 data/
-ui-design/
+.runtime/
 *.log
-开发计划/
-三期实施规划/
-*界面.md
-*Design.md
-*完善版.md
-*系统.md
+*.pyc
+__pycache__/
